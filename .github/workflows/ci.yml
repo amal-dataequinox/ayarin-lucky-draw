@@ -1,0 +1,52 @@
+name: Validate
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node scripts/generate-postgres-migration.mjs --check
+      - run: npm test
+      - run: npm run build
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: ayarin_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ephemeral-ci-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ayarin_ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      NEXT_PUBLIC_BACKEND: postgres
+      DATABASE_URL: postgresql://postgres:ephemeral-ci-password@127.0.0.1:5432/ayarin_ci
+      PG_TEST_DATABASE_URL: postgresql://postgres:ephemeral-ci-password@127.0.0.1:5432/ayarin_ci
+      APP_URL: http://127.0.0.1:3110
+      PG_TEST_APP_URL: http://127.0.0.1:3110
+      CRON_SECRET: local-worker-test-only
+      ALLOW_REGISTRATION: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: npm run build
+      - run: |
+          npm run dev -- --port 3110 > /tmp/ayarin-next.log 2>&1 &
+          node scripts/wait-for-server.mjs
+      - run: npm run test:postgres

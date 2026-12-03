@@ -1,0 +1,50 @@
+{
+  "name": "ayarin-lucky-draw",
+  "version": "1.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:db": "vitest run tests/database.test.ts",
+    "db:generate": "node scripts/generate-postgres-migration.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
+    "auth:create-user": "node --experimental-strip-types scripts/create-user.mts",
+    "test:postgres": "vitest run tests/postgres.integration.test.ts"
+  },
+  "dependencies": {
+    "@internationalized/date": "3.12.4",
+    "@next/env": "16.5.0",
+    "ipaddr.js": "2.5.0",
+    "libphonenumber-js": "1.13.18",
+    "lucide-react": "1.72.0",
+    "next": "16.5.0",
+    "pdf-lib": "1.17.1",
+    "pg": "8.23.1",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-aria-components": "1.22.1",
+    "react-dom": "19.3.1",
+    "satori": "^0.64.3",
+    "sharp": "0.35.6",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@types/node": "26.6.11",
+    "@types/pg": "8.23.1",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "jsqr": "1.4.0",
+    "prettier": "3.10.2",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

@@ -1,0 +1,54 @@
+x-app: &app
+  image: ayarin-lucky-draw:local
+  env_file: .env.docker
+  init: true
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ayarin
+      POSTGRES_USER: ayarin
+      POSTGRES_PASSWORD: ${AYARIN_POSTGRES_PASSWORD:?Set AYARIN_POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${AYARIN_PG_PORT:-55452}:5432"
+    volumes:
+      - ayarin-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ayarin -d ayarin"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    restart: unless-stopped
+  migrate:
+    <<: *app
+    command: ["npm", "run", "db:migrate"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+  web:
+    <<: *app
+    build: .
+    ports:
+      - "127.0.0.1:${AYARIN_WEB_PORT:-3012}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 10s
+      start_period: 30s
+      retries: 10
+    restart: unless-stopped
+  worker:
+    <<: *app
+    command: ["node", "scripts/local-worker.mjs"]
+    environment:
+      WORKER_APP_URL: http://web:3000
+    depends_on:
+      web:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  ayarin-postgres:
