@@ -22,8 +22,18 @@ if (password.length < 12 || password.length > 128)
   throw Error("Password must be 12–128 characters");
 const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL;
 if (!connectionString) throw Error("Set DATABASE_URL");
+let normalizedUrl = connectionString;
+if (process.env.PG_SSL_CA) {
+  try {
+    const parsed = new URL(connectionString);
+    parsed.searchParams.delete("sslmode");
+    parsed.searchParams.delete("ssl");
+    parsed.searchParams.delete("sslrootcert");
+    normalizedUrl = parsed.toString();
+  } catch {}
+}
 const pool = new Pool({
-  connectionString,
+  connectionString: normalizedUrl,
   max: 1,
   ...(process.env.PG_SSL_CA
     ? {

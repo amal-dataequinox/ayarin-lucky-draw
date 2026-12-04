@@ -33,10 +33,23 @@ const sslConfig = process.env.PG_SSL_CA
     }
   : {};
 
+function normalizeConnectionString(url) {
+  if (!process.env.PG_SSL_CA) return url;
+  try {
+    const parsed = new URL(url);
+    parsed.searchParams.delete("sslmode");
+    parsed.searchParams.delete("ssl");
+    parsed.searchParams.delete("sslrootcert");
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
 let pool, client;
 for (let i = 0; i < candidates.length; i++) {
   const candidatePool = new Pool({
-    connectionString: candidates[i],
+    connectionString: normalizeConnectionString(candidates[i]),
     max: 1,
     connectionTimeoutMillis: 10000,
     ...sslConfig,
