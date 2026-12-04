@@ -1,4 +1,5 @@
 {
-  "crons": [{ "path": "/api/jobs", "schedule": "* * * * *" }],
+  "buildCommand": "npm run db:migrate && npm run build",
+  "crons": [{ "path": "/api/jobs", "schedule": "0 0 * * *" }],
   "functions": { "src/app/api/jobs/route.ts": { "maxDuration": 60 } }
 }

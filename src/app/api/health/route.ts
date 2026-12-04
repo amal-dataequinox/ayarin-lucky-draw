@@ -1,7 +1,9 @@
 import { configured } from "@/lib/backend";
 export async function GET() {
   const ready = Boolean(
-    process.env.DATABASE_URL && process.env.APP_URL && process.env.CRON_SECRET,
+    (process.env.DATABASE_URL || process.env.POSTGRES_URL) &&
+      process.env.APP_URL &&
+      process.env.CRON_SECRET,
   );
   return Response.json(
     {

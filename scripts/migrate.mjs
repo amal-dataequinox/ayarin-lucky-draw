@@ -4,22 +4,68 @@ import { createHash } from "node:crypto";
 import nextEnv from "@next/env";
 const { loadEnvConfig } = nextEnv;
 loadEnvConfig(process.cwd());
-if (!process.env.DATABASE_URL)
+function sessionFallback(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname.includes("pooler.supabase.com") && parsed.port === "6543") {
+      parsed.port = "5432";
+      return parsed.toString();
+    }
+  } catch {}
+  return url;
+}
+
+const candidates = [
+  process.env.MIGRATION_DATABASE_URL,
+  process.env.POSTGRES_URL_NON_POOLING,
+  process.env.DATABASE_URL,
+  process.env.POSTGRES_URL ? sessionFallback(process.env.POSTGRES_URL) : undefined,
+].filter(Boolean);
+if (!candidates.length)
   throw Error("Set DATABASE_URL in .env.local or the environment");
-const pool = new Pool({
-  connectionString:
-    process.env.MIGRATION_DATABASE_URL || process.env.DATABASE_URL,
-  max: 1,
-  ...(process.env.PG_SSL_CA
-    ? {
-        ssl: {
-          ca: process.env.PG_SSL_CA.replaceAll("\\n", "\n"),
-          rejectUnauthorized: true,
-        },
-      }
-    : {}),
-});
-const client = await pool.connect();
+
+const sslConfig = process.env.PG_SSL_CA
+  ? {
+      ssl: {
+        ca: process.env.PG_SSL_CA.replaceAll("\\n", "\n"),
+        rejectUnauthorized: true,
+      },
+    }
+  : {};
+
+let pool, client;
+for (let i = 0; i < candidates.length; i++) {
+  const candidatePool = new Pool({
+    connectionString: candidates[i],
+    max: 1,
+    connectionTimeoutMillis: 10000,
+    ...sslConfig,
+  });
+  try {
+    client = await candidatePool.connect();
+    pool = candidatePool;
+    break;
+  } catch (err) {
+    await candidatePool.end().catch(() => {});
+    const codes = new Set(
+      [
+        err && typeof err === "object" && "code" in err ? err.code : undefined,
+        ...(err &&
+        typeof err === "object" &&
+        "errors" in err &&
+        Array.isArray(err.errors)
+          ? err.errors.map((e) => e?.code)
+          : []),
+      ]
+        .filter(Boolean)
+        .map(String),
+    );
+    const isNetErr = ["ENETUNREACH", "EAI_AGAIN", "ENOTFOUND", "ETIMEDOUT"].some(
+      (code) => codes.has(code),
+    );
+    if (!isNetErr || i === candidates.length - 1) throw err;
+  }
+}
 try {
   await client.query(
     "select pg_advisory_lock(hashtext('ayarin-schema-migrations'))",

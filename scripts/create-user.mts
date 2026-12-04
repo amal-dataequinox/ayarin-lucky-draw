@@ -20,9 +20,10 @@ for await (const part of process.stdin) {
 password = password.replace(/\r?\n$/, "");
 if (password.length < 12 || password.length > 128)
   throw Error("Password must be 12–128 characters");
-if (!process.env.DATABASE_URL) throw Error("Set DATABASE_URL");
+const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+if (!connectionString) throw Error("Set DATABASE_URL");
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  connectionString,
   max: 1,
   ...(process.env.PG_SSL_CA
     ? {

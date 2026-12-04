@@ -2,10 +2,12 @@ import "server-only";
 import { Pool } from "pg";
 const shared = globalThis as typeof globalThis & { ayarinPool?: Pool };
 export function pool() {
-  if (!process.env.DATABASE_URL) throw Error("DATABASE_URL is not configured");
+  const connectionString =
+    process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  if (!connectionString) throw Error("DATABASE_URL is not configured");
   if (!shared.ayarinPool) {
     shared.ayarinPool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString,
       max: Number(process.env.PG_POOL_MAX || 5),
       connectionTimeoutMillis: 10000,
       idleTimeoutMillis: 20000,
